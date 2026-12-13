@@ -1,3 +1,4 @@
+import { createAudioEngine } from "./engines/audio.js";
 import { storage } from "./core/storage.js";
 import { S, T, K, DN, DS, E } from "./data/schedule.js";
 
@@ -541,276 +542,31 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
 
 
 
-        /* ===== Звук v3: слои, фильтр, реверберация, у каждой темы свой «голос» ===== */
-        const SND_KEY = "pi-sound";
-        const SND_MODES = ["on", "soft", "off"];
-        let soundMode = "on";
-        let audioVolume = 65, hapticsEnabled = true;
-        try {
-            const stored = storage.getItem("pi-audio-volume");
-            if (stored !== null && Number.isFinite(Number(stored))) audioVolume = Math.max(0, Math.min(100, Number(stored)));
-            hapticsEnabled = storage.getItem("pi-haptics") !== "0";
-        } catch (_) {}
-        const audioNodes = new Set();
-        const lastSfx = new Map();
-        function quietAudio() { return document.hidden || soundMode === "off" || audioVolume === 0; }
-        function updateAudioGain() {
-            if (master && actx) master.gain.setTargetAtTime(quietAudio() ? 0 : audioVolume / 100 * 0.65, actx.currentTime, 0.015);
-        }
-        function trackAudio(nodes, sources) {
-            const entry = {nodes, sources}; audioNodes.add(entry);
-            let remaining = sources.length;
-            const cleanup = () => { if (--remaining > 0) return; nodes.forEach(n => {try {n.disconnect()} catch (_) {}}); audioNodes.delete(entry); };
-            sources.forEach(n => n.addEventListener("ended", cleanup, {once:true}));
-        }
-        function stopAudio() {
-            for (const entry of audioNodes) {entry.sources.forEach(n => {try {n.stop()} catch (_) {}}); entry.nodes.forEach(n => {try {n.disconnect()} catch (_) {}});}
-            audioNodes.clear();
-        }
-        try {
-            const savedSnd = storage.getItem(SND_KEY);
-            if (SND_MODES.includes(savedSnd)) soundMode = savedSnd;
-        } catch (_) {}
-
-        let actx = null;
-        let master = null;
-        let reverb = null;
-        let noiseBuf = null;
-
-        const VOICES = {
-            cyberpunk: { type: "sawtooth", detune: 9, cutoff: 3400, q: 4, reverb: 0.12, mul: 1, vol: 0.32, attack: 0.004, ring: 1 },
-
-            aurora: { type: "sine", detune: 6, cutoff: 2800, q: 0.7, reverb: 0.55, mul: 0.9, vol: 0.8, attack: 0.02, ring: 1.6 },
-
-            amoled: { type: "sine", detune: 0, cutoff: 2900, q: 0.8, reverb: 0.02, mul: 0.95, vol: 0.55, attack: 0.012, ring: 1.2 },
-
-
-        };
-
-        function makeImpulse(ctx, seconds, decay) {
-            const len = Math.floor(ctx.sampleRate * seconds);
-            const buf = ctx.createBuffer(2, len, ctx.sampleRate);
-            for (let c = 0; c < 2; c++) {
-                const d = buf.getChannelData(c);
-                for (let i = 0; i < len; i++) {
-                    d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
-                }
-            }
-            return buf;
-        }
-
-        function getCtx() {
-            if (!actx) {
-                const AC = window.AudioContext || window.webkitAudioContext;
-                if (!AC) return null;
-                try {
-                    actx = new AC();
-                    master = actx.createGain();
-                    master.gain.value = quietAudio() ? 0 : audioVolume / 100 * 0.65;
-                    const comp = actx.createDynamicsCompressor();
-                    comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.12;
-                    master.connect(comp);
-                    comp.connect(actx.destination);
-                    reverb = actx.createConvolver();
-                    reverb.buffer = makeImpulse(actx, 1.5, 2.8);
-                    const wet = actx.createGain();
-                    wet.gain.value = 0.9;
-                    reverb.connect(wet);
-                    wet.connect(master);
-                } catch (_) {
-                    actx = null;
-                    return null;
-                }
-            }
-            if (actx.state === "suspended" || actx.state === "interrupted") { try { const r = actx.resume(); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
-            return actx;
-        }
-
-        function voice() {
-            return VOICES[document.documentElement.getAttribute("data-theme")] || VOICES.cyberpunk;
-        }
-
-        function level() {
-            return soundMode === "soft" ? 0.4 : 1;
-        }
-
-        function tone(freq, at, dur, vol, slideTo) {
-            if (quietAudio() || audioNodes.size >= 24) return;
-            const ctx = getCtx();
-            if (!ctx) return;
-            const v = voice();
-            const t0 = ctx.currentTime + at + 0.005;
-            const len = dur * v.ring;
-            const f0 = freq * v.mul * (1 + (Math.random() - 0.5) * 0.012);
-            const peak = (vol || 0.5) * v.vol * level();
-
-            const env = ctx.createGain();
-            env.gain.setValueAtTime(0.0001, t0);
-            env.gain.exponentialRampToValueAtTime(peak, t0 + Math.min(v.attack, len * 0.35));
-            env.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
-
-            const lp = ctx.createBiquadFilter();
-            lp.type = "lowpass";
-            lp.frequency.value = v.cutoff;
-            lp.Q.value = v.q;
-
-            env.connect(lp);
-            lp.connect(master);
-            const send = ctx.createGain();
-            send.gain.value = v.reverb;
-            lp.connect(send);
-            send.connect(reverb);
-
-            const parts = v.bell
-                ? [[1, 1, 0], [2.76, 0.35, 0], [5.4, 0.15, 0]]
-                : [[1, 0.6, -v.detune], [1, 0.6, v.detune]];
-
-            const nodes = [env, lp, send], sources = [];
-            parts.forEach((part) => {
-                const m = part[0];
-                const osc = ctx.createOscillator();
-                osc.type = v.type;
-                osc.frequency.setValueAtTime(f0 * m, t0);
-                if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo * v.mul * m, t0 + len);
-                if (part[2]) osc.detune.value = part[2];
-                const g = ctx.createGain();
-                g.gain.setValueAtTime(part[1], t0);
-                if (m > 1) g.gain.exponentialRampToValueAtTime(0.0001, t0 + len / m);
-                osc.connect(g);
-                g.connect(env);
-                nodes.push(osc, g); sources.push(osc);
-                osc.start(t0);
-                osc.stop(t0 + len + 0.05);
-            });
-            trackAudio(nodes, sources);
-        }
-
-        function noise(at, dur, vol, fromHz, toHz) {
-            if (quietAudio() || audioNodes.size >= 24) return;
-            const ctx = getCtx();
-            if (!ctx) return;
-            if (!noiseBuf) {
-                noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-                const d = noiseBuf.getChannelData(0);
-                for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-            }
-            const t0 = ctx.currentTime + at + 0.005;
-            const src = ctx.createBufferSource();
-            src.buffer = noiseBuf;
-            const bp = ctx.createBiquadFilter();
-            bp.type = "bandpass";
-            bp.Q.value = 1.2;
-            bp.frequency.setValueAtTime(fromHz, t0);
-            bp.frequency.exponentialRampToValueAtTime(toHz, t0 + dur);
-            const g = ctx.createGain();
-            g.gain.setValueAtTime(0.0001, t0);
-            g.gain.exponentialRampToValueAtTime(vol * level(), t0 + dur * 0.3);
-            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-            src.connect(bp);
-            bp.connect(g);
-            g.connect(master);
-            const send = ctx.createGain();
-            send.gain.value = voice().reverb;
-            g.connect(send);
-            send.connect(reverb);
-            src.start(t0);
-            src.stop(t0 + dur + 0.02);
-            trackAudio([src,bp,g,send], [src]);
-        }
-
-        const PENTA = [523, 587, 659, 784, 880, 1047];
-
-        const SFX = {
-            day: (d) => {
-                const f = PENTA[(((d || 1) - 1) % 6 + 6) % 6];
-                tone(f, 0, 0.1, 0.55);
-                tone(f * 2, 0.03, 0.07, 0.25);
-                noise(0, 0.04, 0.12, 4000, 6000);
-            },
-            group: () => {
-                tone(440, 0, 0.08, 0.55);
-                tone(660, 0.07, 0.12, 0.55);
-                noise(0, 0.1, 0.1, 800, 3000);
-            },
-            filter: () => {
-                tone(600, 0, 0.06, 0.4, 480);
-                noise(0, 0.03, 0.1, 3000, 5000);
-            },
-            done: () => {
-                [660, 880, 1320, 1760].forEach((f, i) => tone(f, i * 0.07, 0.14 + i * 0.03, 0.5 - i * 0.05));
-                noise(0.2, 0.25, 0.12, 5000, 9000);
-            },
-            undo: () => {
-                tone(660, 0, 0.08, 0.5);
-                tone(440, 0.07, 0.16, 0.5);
-            },
-            open: () => {
-                noise(0, 0.16, 0.18, 500, 3500);
-                tone(380, 0, 0.12, 0.45, 760);
-            },
-            save: () => {
-                [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.18 + i * 0.04, 0.5));
-            },
-            clear: () => {
-                noise(0, 0.18, 0.2, 3500, 400);
-                tone(500, 0, 0.16, 0.45, 200);
-            },
-            theme: () => {
-                noise(0, 0.25, 0.12, 300, 4800);
-                tone(300, 0, 0.34, 0.5, 1200);
-                tone(1200, 0.28, 0.2, 0.35);
-            },
-            win: () => {
-                [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, i * 0.075, 0.28, 0.5));
-                [523, 659, 784, 1047].forEach((f) => tone(f, 0.5, 0.6, 0.35));
-                noise(0.45, 0.6, 0.15, 3000, 10000);
-            },
-            on: () => {
-                tone(600, 0, 0.06, 0.5);
-                tone(900, 0.06, 0.1, 0.5);
-            },
-            soft: () => tone(700, 0, 0.08, 0.5),
-            focus: () => tone(900, 0, 0.03, 0.25),
-            key: () => tone(1100 + Math.random() * 300, 0, 0.02, 0.15)
-        };
-
-        function sfx(name, arg) {
-            try {
-                if (quietAudio() || typeof SFX[name] !== "function") return;
-                const now = performance.now();
-                if (now - (lastSfx.get(name) ?? -Infinity) < (name === "key" ? 85 : 100)) return;
-                lastSfx.set(name, now);
-                SFX[name](arg);
-            } catch (_) {}
-        }
-
-        function buzz(pattern) {
-            try {
-                if (hapticsEnabled && !document.hidden && soundMode !== "off" && navigator.vibrate) navigator.vibrate(pattern);
-            } catch (_) {}
-        }
+        const audio = createAudioEngine(storage);
+        const { SND_KEY, SND_MODES, sfx, buzz, stopAudio,
+            updateAudioGain, quietAudio, getCtx } = audio;
 
         const soundBtn = document.getElementById("sound-btn");
         const SND_LABELS = { on: "🔊", soft: "🔉", off: "🔇" };
         const SND_NAMES = { on: "Звук включён", soft: "Звук тише", off: "Звук выключен" };
 
         function paintSound() {
-            soundBtn.textContent = SND_LABELS[soundMode];
-            soundBtn.setAttribute("aria-label", SND_NAMES[soundMode]);
-            soundBtn.title = SND_NAMES[soundMode];
-            soundBtn.setAttribute("aria-pressed", String(soundMode !== "off"));
+            soundBtn.textContent = SND_LABELS[audio.soundMode];
+            soundBtn.setAttribute("aria-label", SND_NAMES[audio.soundMode]);
+            soundBtn.title = SND_NAMES[audio.soundMode];
+            soundBtn.setAttribute("aria-pressed", String(audio.soundMode !== "off"));
         }
         paintSound();
 
         soundBtn.addEventListener("click", () => {
-            soundMode = SND_MODES[(SND_MODES.indexOf(soundMode) + 1) % SND_MODES.length];
+            audio.soundMode = SND_MODES[(SND_MODES.indexOf(audio.soundMode) + 1) % SND_MODES.length];
             try {
-                storage.setItem(SND_KEY, soundMode);
+                storage.setItem(SND_KEY, audio.soundMode);
             } catch (_) {}
             paintSound();
             stopAudio(); updateAudioGain();
-            if (soundMode === "on") sfx("on");
-            else if (soundMode === "soft") sfx("soft");
+            if (audio.soundMode === "on") sfx("on");
+            else if (audio.soundMode === "soft") sfx("soft");
         });
 
         /* Разблокировка звука при первом касании (правило браузеров) */
@@ -825,18 +581,18 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
         const volumeInput = document.getElementById("premium-volume");
         const volumeLabel = document.getElementById("premium-volume-label");
         const hapticInput = document.getElementById("premium-haptics");
-        volumeInput.value = audioVolume; volumeLabel.textContent = audioVolume + "%";
-        hapticInput.checked = hapticsEnabled;
+        volumeInput.value = audio.audioVolume; volumeLabel.textContent = audio.audioVolume + "%";
+        hapticInput.checked = audio.hapticsEnabled;
         volumeInput.addEventListener("input", () => {
-            audioVolume = Number(volumeInput.value); volumeLabel.textContent = audioVolume + "%";
-            if (!audioVolume) stopAudio(); updateAudioGain();
-            try { storage.setItem("pi-audio-volume", String(audioVolume)); } catch (_) {}
+            audio.audioVolume = Number(volumeInput.value); volumeLabel.textContent = audio.audioVolume + "%";
+            if (!audio.audioVolume) stopAudio(); updateAudioGain();
+            try { storage.setItem("pi-audio-volume", String(audio.audioVolume)); } catch (_) {}
         });
         volumeInput.addEventListener("change", () => sfx("soft"));
         hapticInput.addEventListener("change", () => {
-            hapticsEnabled = hapticInput.checked;
-            try { storage.setItem("pi-haptics", hapticsEnabled ? "1" : "0"); } catch (_) {}
-            if (hapticsEnabled) buzz(10); else { try { navigator.vibrate?.(0); } catch (_) {} }
+            audio.hapticsEnabled = hapticInput.checked;
+            try { storage.setItem("pi-haptics", audio.hapticsEnabled ? "1" : "0"); } catch (_) {}
+            if (audio.hapticsEnabled) buzz(10); else { try { navigator.vibrate?.(0); } catch (_) {} }
         });
         if (typeof navigator.vibrate !== "function") { hapticInput.disabled = true; document.getElementById("premium-haptic-note").textContent = "Вибрация недоступна в этом браузере"; }
         /* ===== Визуальные эффекты v2 ===== */
@@ -1346,9 +1102,9 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
   const progress=live?100*(now-found.start)/(found.end-found.start):today.length?100*done/today.length:0;const width=Math.max(0,Math.min(100,progress)).toFixed(2)+'%';if(smartEls.progress.style.width!==width)smartEls.progress.style.width=width;
  }
  document.querySelectorAll('#seg button').forEach(b=>b.addEventListener('click',()=>{smart()}));
- $('premium-export').addEventListener('click',()=>{const data={version:2,createdAt:new Date().toISOString(),settings:{group:String(g),theme:themeMode,sound:soundMode,volume:audioVolume,haptics:hapticsEnabled,lite:$('premium-lite').checked,compact:$('premium-compact').checked},notes:lessonNotes,attendance:attendedLessons};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='pi-schedule-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)});
+ $('premium-export').addEventListener('click',()=>{const data={version:2,createdAt:new Date().toISOString(),settings:{group:String(g),theme:themeMode,sound:audio.soundMode,volume:audio.audioVolume,haptics:audio.hapticsEnabled,lite:$('premium-lite').checked,compact:$('premium-compact').checked},notes:lessonNotes,attendance:attendedLessons};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='pi-schedule-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)});
  $('premium-import').addEventListener('click',()=>$('premium-file').click());
- $('premium-file').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>2000000)throw Error();const v=JSON.parse(await f.text());const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);if(!record(v)||![1,2].includes(v.version)||!record(v.notes)||!record(v.attendance)||(v.version===2&&!record(v.settings)))throw Error();const notes={},att={};const valid=k=>/^\d{4}-\d{1,2}-\d{1,2}\|[12]-[1-6]-\d{1,2}-[A-Z]+$/.test(k);for(const [k,n] of Object.entries(v.notes)){if(valid(k)&&n&&typeof n==='object')notes[k]={hw:typeof n.hw==='string'?n.hw.slice(0,10000):'',status:n.status==='cancelled'?'cancelled':'normal'}}for(const [k,a] of Object.entries(v.attendance)){if(valid(k)&&a===true)att[k]=true}if(!confirm('Объединить данные из резервной копии с текущими?'))return;lessonNotes={...lessonNotes,...notes};attendedLessons={...attendedLessons,...att};saveNotes();saveAttended();if(v.version===2){const p=v.settings;if(['1','2'].includes(p.group)){g=Number(p.group);write('pi-group',p.group);}if(THEMES.includes(p.theme)){applyTheme(p.theme);write('pi-theme',p.theme);}if(SND_MODES.includes(p.sound)){soundMode=p.sound;write(SND_KEY,soundMode);paintSound();}if(typeof p.volume==='number'&&Number.isFinite(p.volume)&&p.volume>=0&&p.volume<=100){audioVolume=p.volume;volumeInput.value=audioVolume;volumeLabel.textContent=audioVolume+'%';write('pi-audio-volume',String(audioVolume));}if(typeof p.haptics==='boolean'){hapticsEnabled=p.haptics;hapticInput.checked=p.haptics;write('pi-haptics',p.haptics?'1':'0');}for(const k of ['lite','compact'])if(typeof p[k]==='boolean'){$('premium-'+k).checked=p[k];document.documentElement.toggleAttribute('data-'+k,p[k]);write('pi-'+k,p[k]?'1':'0');}$('premium-theme').value=themeMode;stopAudio();updateAudioGain();}render();smart();document.dispatchEvent(new Event('student-settings-restored'));toast(storage.persistent?'Данные импортированы':'Данные импортированы только в текущий сеанс')}catch(_){toast('Не удалось прочитать резервную копию')}finally{e.target.value=''}});
+ $('premium-file').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>2000000)throw Error();const v=JSON.parse(await f.text());const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);if(!record(v)||![1,2].includes(v.version)||!record(v.notes)||!record(v.attendance)||(v.version===2&&!record(v.settings)))throw Error();const notes={},att={};const valid=k=>/^\d{4}-\d{1,2}-\d{1,2}\|[12]-[1-6]-\d{1,2}-[A-Z]+$/.test(k);for(const [k,n] of Object.entries(v.notes)){if(valid(k)&&n&&typeof n==='object')notes[k]={hw:typeof n.hw==='string'?n.hw.slice(0,10000):'',status:n.status==='cancelled'?'cancelled':'normal'}}for(const [k,a] of Object.entries(v.attendance)){if(valid(k)&&a===true)att[k]=true}if(!confirm('Объединить данные из резервной копии с текущими?'))return;lessonNotes={...lessonNotes,...notes};attendedLessons={...attendedLessons,...att};saveNotes();saveAttended();if(v.version===2){const p=v.settings;if(['1','2'].includes(p.group)){g=Number(p.group);write('pi-group',p.group);}if(THEMES.includes(p.theme)){applyTheme(p.theme);write('pi-theme',p.theme);}if(SND_MODES.includes(p.sound)){audio.soundMode=p.sound;write(SND_KEY,audio.soundMode);paintSound();}if(typeof p.volume==='number'&&Number.isFinite(p.volume)&&p.volume>=0&&p.volume<=100){audio.audioVolume=p.volume;volumeInput.value=audio.audioVolume;volumeLabel.textContent=audio.audioVolume+'%';write('pi-audio-volume',String(audio.audioVolume));}if(typeof p.haptics==='boolean'){audio.hapticsEnabled=p.haptics;hapticInput.checked=p.haptics;write('pi-haptics',p.haptics?'1':'0');}for(const k of ['lite','compact'])if(typeof p[k]==='boolean'){$('premium-'+k).checked=p[k];document.documentElement.toggleAttribute('data-'+k,p[k]);write('pi-'+k,p[k]?'1':'0');}$('premium-theme').value=themeMode;stopAudio();updateAudioGain();}render();smart();document.dispatchEvent(new Event('student-settings-restored'));toast(storage.persistent?'Данные импортированы':'Данные импортированы только в текущий сеанс')}catch(_){toast('Не удалось прочитать резервную копию')}finally{e.target.value=''}});
  let cardStateSignature = "", timerId = 0;
  function tick(){
   clearTimeout(timerId); if(document.hidden)return;
