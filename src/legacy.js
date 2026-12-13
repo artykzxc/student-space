@@ -1,101 +1,9 @@
+import { storage } from "./core/storage.js";
+import { S, T, K, DN, DS, E } from "./data/schedule.js";
 
-        // Storage adapter: keep the current session usable even when file:// storage is blocked.
-        const storage = (() => {
-            const cache = new Map(); let persistent = true;
-            try { const k = 'pi-storage-probe'; window.localStorage.setItem(k,'1'); window.localStorage.removeItem(k); } catch (_) { persistent = false; }
-            return { get persistent(){return persistent;}, getItem(k){if(cache.has(k))return cache.get(k);try{return window.localStorage.getItem(k);}catch(_){persistent=false;return null;}}, setItem(k,v){cache.set(k,String(v));try{window.localStorage.setItem(k,String(v));}catch(_){persistent=false;} const status=document.getElementById('storage-status');if(status)status.textContent=persistent?'Хранилище доступно. Экспортируйте данные перед заменой файла.':'Хранилище недоступно: изменения сохраняются только до закрытия файла. Используйте экспорт.'; } };
-        })();
-        const S = {
-            A: "Алгоритмы и структуры данных",
-            G: "География",
-            ST: "Стохастическое моделирование в системах управления",
-            IB: "Информационная безопасность",
-            SO: "Социология",
-            TI: "Теория информации",
-            AV: "Архитектура вычислительных систем",
-            AY: "Алгоритмические языки и программирование",
-            DG: "Digital & AI технологии в ПД",
-            IY: "Иностранный язык"
-        };
+// Storage adapter: keep the current session usable even when file:// storage is blocked.
 
-        const T = {
-            ch: "Чолпонкулов Э.К.",
-            ke: "Кельгенбаева К.А.",
-            ta: "Талантбеков А.",
-            zh: "Жээналиева Н.Э.",
-            ak: "Акчокоев А.А.",
-            ba: "Баракова Ж.Т.",
-            so: "Советбеков А.С.",
-            is: "Исмаилова Г.С."
-        };
 
-        const K = {
-            л: "лекция",
-            с: "семинар",
-            я: "занятие"
-        };
-
-        const DN = ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
-        const DS = ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
-
-        const RAW = `1 13 0 A л ch 403
-1 14 0 A л ch 303
-1 18 0 ST л ta 302
-2 13 0 IB л zh 302
-2 14 0 SO л ak 302
-2 16 0 TI л ba 302
-2 18 0 ST л ta 405
-3 13 0 G л ke 302
-3 17 0 IB л zh 303
-3 18 0 AV л ch 303
-4 15 0 AY л ba 405
-4 16 0 AY л ba 405
-5 13 0 AY с ba БЛЗ
-5 14 0 AY л ba 302
-5 17 0 AV л ch 302
-6 12 0 DG л so 100
-6 13 0 DG л so БЛЗ
-1 15 1 G с ke 16 БИК
-1 16 1 A с ch 107кк
-1 17 1 A с ch 108кк
-2 15 1 TI с ba 108кк
-2 17 1 ST с ta 107кк
-3 14 1 IB с zh 108кк
-3 16 1 IB с zh 108кк
-4 13 1 SO с ak 208 шпиль
-4 14 1 AY с ba 108кк
-4 17 1 AY с ba 108кк
-5 15 1 AY с ba 108кк
-5 16 1 AV с ch 108кк
-6 14 1 DG с so 303
-6 15 1 IY я is 108кк
-6 16 1 IY я is 107кк
-1 15 2 A с ch 107кк
-1 16 2 G л ke 324
-1 17 2 ST с ta 102кк
-2 15 2 IB с zh 107кк
-2 17 2 TI с ba 108кк
-3 15 2 IB с zh 108кк
-3 16 2 DG с so 313
-4 13 2 IY я is 313
-4 14 2 SO с ak 208 шпиль
-4 17 2 A с ch 107кк
-5 15 2 AV с ch 107кк
-5 16 2 AY с ba 107кк
-6 14 2 IY я is 2 шпиль`;
-
-        const E = RAW.split("\n").map((line) => {
-            const parts = line.split(" ");
-            return {
-                d: +parts[0],
-                h: +parts[1],
-                g: +parts[2],
-                s: parts[3],
-                k: parts[4],
-                t: parts[5],
-                r: parts.slice(6).join(" ")
-            };
-        });
 
         let g = 1;
 
@@ -1480,4 +1388,3 @@
  }
  document.addEventListener('student-settings-restored',paint);root.addEventListener('toggle',paint);el('st-mode').addEventListener('change',()=>directory());el('st-search').addEventListener('input',()=>directory());document.querySelectorAll('#seg button').forEach(b=>b.addEventListener('click',paint));
 })();
-
