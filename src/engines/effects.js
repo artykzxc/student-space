@@ -11,7 +11,7 @@ ambient.innerHTML = '<i></i><i></i>';
 document.body.prepend(ambient);
 onMotionChange(() => {
   ambient.hidden = motionOff();
-  if (particleOff()) {
+  if (motionOff() || fxLayer.childElementCount) {
     for (const node of fxLayer.children) node.getAnimations?.().forEach(a=>a.cancel());
     fxLayer.replaceChildren();
   }
@@ -23,18 +23,14 @@ onMotionChange(() => {
                 .filter(Boolean);
         }
 
-        export function ripple(x, y) {
-            if (particleOff() || fxLayer.childElementCount >= particleBudget()) return;
-            const size = 110;
-            const r = document.createElement("div");
-            r.className = "fx-ripple";
-            r.style.width = r.style.height = size + "px";
-            r.style.left = (x - size / 2) + "px";
-            r.style.top = (y - size / 2) + "px";
-            fxLayer.appendChild(r);
-            setTimeout(() => r.remove(), 600);
-        }
-
+export function ripple(x,y) {
+ if(motionOff() || fxLayer.childElementCount>=particleBudget())return;
+ const theme=curTheme(), size=theme==='aurora'?100:theme==='zenith'?64:76;
+ const r=document.createElement('div');r.className='touch-wave';
+ r.style.cssText=`width:${size}px;height:${size}px;left:${x-size/2}px;top:${y-size/2}px`;
+ fxLayer.appendChild(r);r.addEventListener('animationend',()=>r.remove(),{once:true});
+ setTimeout(()=>r.remove(),650);
+}
         export function flash(x, y) {
             if (particleOff() || fxLayer.childElementCount >= particleBudget()) return;
             const size = Math.hypot(window.innerWidth, window.innerHeight) * 2;

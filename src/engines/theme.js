@@ -54,7 +54,8 @@ export function initAccentStudio(){
             if (previous && previous !== validMode && document.body && document.body.animate && !document.hidden && !document.documentElement.hasAttribute("data-lite") && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
                 const old = document.getElementById("theme-veil"); if (old) old.remove();
                 const veil = document.createElement("div"); veil.id = "theme-veil"; veil.setAttribute("aria-hidden", "true"); document.body.appendChild(veil);
-                const a = veil.animate([{opacity:.20, transform:"scale(.25)"},{opacity:0,transform:"scale(1.6)"}], {duration:460,easing:"ease-out"});
+                const frames = validMode === "cyberpunk" ? [{opacity:.12,transform:"scaleX(.4)"},{opacity:0,transform:"scaleX(1.2)"}] : validMode === "zenith" ? [{opacity:.08},{opacity:0}] : [{opacity:.16,transform:"scale(.8)"},{opacity:0,transform:"scale(1.4)"}];
+                const a = veil.animate(frames, {duration:validMode === "aurora" ? 420 : 240,easing:"ease-out"});
                 a.onfinish = a.oncancel = () => veil.remove();
             }
             return validMode;
