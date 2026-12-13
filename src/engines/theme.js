@@ -1,12 +1,12 @@
 import { storage } from "../core/storage.js";
 export const THEMES = Object.freeze(["cyberpunk", "aurora", "zenith"]);
 const THEME_LABELS = {cyberpunk:"Cyberpunk",aurora:"Aurora",zenith:"Zenith"};
-const THEME_COLORS = {cyberpunk:"#090714",aurora:"#06111a",zenith:"#f1f5f9"};
+const THEME_COLORS = {cyberpunk:"#080b16",aurora:"#0c1426",zenith:"#f1f5f9"};
 export function normalizeTheme(mode) {return mode === "amoled" ? "zenith" : THEMES.includes(mode) ? mode : "aurora";}
 const accents = {indigo:["#a5b4fc","#4338ca"],violet:["#c4b5fd","#6d28d9"],cyan:["#67e8f9","#0e7490"],emerald:["#6ee7b7","#047857"],rose:["#fda4af","#be123c"],amber:["#fcd34d","#92400e"],blue:["#93c5fd","#1d4ed8"],teal:["#5eead4","#0f766e"]};
 function applyAccent(theme) {
  const root=document.documentElement, key=storage.getItem("pi-accent-"+theme);
- const valid=Object.hasOwn(accents,key); const light=theme==="zenith";
+ const valid=Object.prototype.hasOwnProperty.call(accents,key); const light=theme==="zenith";
  for(const prop of ["--acc","--accink"]) root.style.removeProperty(prop);
  if(valid){root.style.setProperty("--acc",accents[key][light?1:0]);root.style.setProperty("--accink",light?"#ffffff":"#0f172a");}
  const select=document.getElementById("accent-select");if(select)select.value=valid?key:"default";
