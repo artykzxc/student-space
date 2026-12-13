@@ -1,21 +1,6 @@
-# IDE
-.idea/
-.vscode/
-*.iml
-
-# Operating systems
-.DS_Store
-Thumbs.db
-
-# Temporary files
-*.tmp
-*.bak
-*.swp
-*~
-
-# Logs
+node_modules/
+dist/
+.vite/
+*.local
 *.log
-
-# Environment
-.env
-.env.*
+.DS_Store
