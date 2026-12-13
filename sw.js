@@ -1,6 +1,6 @@
-const CACHE = 'student-space-v11-35736bd1db060383';
+const CACHE = 'student-space-v11-6b40429fc69080ce';
 const ROOT = self.registration.scope;
-const FILES = ["assets/icons/apple-touch-icon.png","assets/icons/icon-192.png","assets/icons/icon-512.png","assets/icons/maskable-512.png","assets/index-D_8X-RDC.css","assets/index-Dx_LNvAx.js","index.html","manifest.webmanifest"];
+const FILES = [".nojekyll","assets/icons/apple-touch-icon.png","assets/icons/icon-192.png","assets/icons/icon-512.png","assets/icons/maskable-512.png","assets/index-D_8X-RDC.css","assets/index-Dx_LNvAx.js","index.html","manifest.webmanifest"];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
