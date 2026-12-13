@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="cyberpunk">
+<html lang="ru" data-theme="aurora">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#090714">
+    <meta name="theme-color" content="#06111a">
     <meta name="color-scheme" content="dark">
     <meta name="description" content="Расписание занятий ПИ, 2 курс">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,9 +22,7 @@
                 <p class="sub">1 полугодие 2026–2027 · 2 смена</p>
             </div>
             <div class="top-btns">
-                <button type="button" class="theme-toggle" id="theme-btn" title="Переключить тему">
-                    Киберпанк
-                </button>
+                <button type="button" class="theme-toggle" id="theme-btn" title="Переключить тему">Aurora</button>
                 <button type="button" class="theme-toggle" id="sound-btn" aria-pressed="true" aria-label="Звук включён" title="Звук включён">🔊</button>
             </div>
         </header>
@@ -57,7 +55,7 @@
         <div id="list"></div>
 <section id="subject-stats" aria-labelledby="ss-title" hidden><h2 id="ss-title">Прогресс дисциплин</h2><p class="ss-note" id="ss-total"></p><div id="ss-rows"></div><p class="ss-note">Один слот — 50 минут. Прогресс отражает завершение по времени, а не посещаемость или освоение материала. Отмены исключены из прогресса. В воскресенье отображается следующая учебная неделя.</p></section>
 <details class="student-tools" id="student-tools"><summary>Инструменты студента</summary><p class="st-meta" id="st-group"></p><div class="st-metrics" id="st-metrics"></div><p class="st-meta">Плановая нагрузка типовой недели, без учёта отмен. Один учебный слот — 50 минут. Это не статистика посещаемости.</p><h3 class="st-heading">Нагрузка по дням</h3><div id="st-days"></div><h3 class="st-heading">Справочник</h3><label class="st-meta" for="st-mode">Раздел справочника</label><select class="st-select" id="st-mode"><option value="subjects">Дисциплины</option><option value="teachers">Преподаватели</option><option value="rooms">Аудитории</option></select><input class="st-select" id="st-search" type="search" placeholder="Поиск в справочнике" aria-label="Поиск в справочнике" autocomplete="off"><div id="st-directory"></div></details>
-<details class="utility-details"><summary>Дополнительные параметры</summary><label>Тема <select id="premium-theme"><option value="cyberpunk">Киберпанк</option><option value="aurora">Сияние</option><option value="amoled">AMOLED</option></select></label><label><input type="checkbox" id="premium-lite"> Экономия энергии</label><label><input type="checkbox" id="premium-compact"> Компактные карточки</label><label>Громкость <output id="premium-volume-label">65%</output><input id="premium-volume" type="range" min="0" max="100" step="5" value="65" aria-label="Громкость звуков"></label><label><input type="checkbox" id="premium-haptics" checked> Виброотклик <small id="premium-haptic-note"></small></label><div class="quick-tools"><button id="premium-export" type="button">Экспорт данных</button><button id="premium-import" type="button">Импорт данных</button></div><input type="file" id="premium-file" accept="application/json,.json" hidden><p class="smart-sub" id="storage-status" role="status">Экспортируйте данные перед заменой HTML-файла.</p></details>
+<details class="utility-details"><summary>Дополнительные параметры</summary><label>Тема <select id="premium-theme"><option value="cyberpunk">Cyberpunk</option><option value="aurora">Aurora</option><option value="zenith">Zenith</option></select></label><label><input type="checkbox" id="premium-lite"> Экономия энергии</label><label><input type="checkbox" id="premium-compact"> Компактные карточки</label><label>Громкость <output id="premium-volume-label">65%</output><input id="premium-volume" type="range" min="0" max="100" step="5" value="65" aria-label="Громкость звуков"></label><label><input type="checkbox" id="premium-haptics" checked> Виброотклик <small id="premium-haptic-note"></small></label><div class="quick-tools"><button id="premium-export" type="button">Экспорт данных</button><button id="premium-import" type="button">Импорт данных</button></div><input type="file" id="premium-file" accept="application/json,.json" hidden><p class="smart-sub" id="storage-status" role="status">Экспортируйте данные перед заменой HTML-файла.</p></details>
     </div>
 
     <script type="module" src="/src/legacy.js"></script>

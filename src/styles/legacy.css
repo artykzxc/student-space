@@ -1405,7 +1405,7 @@ html[data-compact] .meta { margin-top:4px; }
 
 /* v3 — Theme Engine 2.0 */
 
-:root[data-theme="amoled"] {--bg:#000000;--card:#101010;--ink:#f5f5f5;--mute:#b0b0b0;--line:#303030;--lec:#e8e8e8;--sem:#a8a8a8;--oth:#d4d4d4;--acc:#eeeeee;--live:#a7e3bd;--next:#d4d4d4;--accink:#101018;--grid:#e8e8e80a;--glow:#eeeeee20;--lecbg:#e8e8e820;--sembg:#a8a8a820;--othbg:#d4d4d420;--livebg:#a7e3bd20;--nextbg:#d4d4d420;--floral:none;--r-card:12px;--r-ctl:9px;--disp:system-ui, sans-serif;}
+
 
 
 
@@ -1417,10 +1417,10 @@ html[data-compact] .meta { margin-top:4px; }
 
 
 
-:root[data-theme="amoled"] body { background-image:none; }
-:root[data-theme="amoled"] .ambient { display:none; }
-:root[data-theme="amoled"] .card { background:var(--card); box-shadow:none; }
-:root[data-theme="amoled"] #smart-panel { background:var(--card); }
+:root[data-theme="zenith"] body { background-image:none; }
+:root[data-theme="zenith"] .ambient { display:none; }
+:root[data-theme="zenith"] .card { background:var(--card); box-shadow:none; }
+:root[data-theme="zenith"] #smart-panel { background:var(--card); }
 
 :root[data-theme="aurora"] #smart-panel { background:linear-gradient(125deg,#2dd4bf19,#818cf817 65%,transparent),var(--card); }
 
@@ -1434,7 +1434,7 @@ html[data-compact] .meta { margin-top:4px; }
 #theme-veil { position:fixed; inset:-40%; pointer-events:none; z-index:999; background:radial-gradient(ellipse, var(--acc), transparent 65%); }
 button { touch-action:manipulation; }
 @media (hover:hover) and (pointer:fine) { button:hover { filter:brightness(1.08); } }
-html[data-lite] #theme-veil, html[data-theme="amoled"] #theme-veil { display:none; }
+html[data-lite] #theme-veil, html[data-theme="zenith"] #theme-veil { display:none; }
 html[data-paused] .ambient *, html[data-paused] .ambient { animation-play-state:paused!important; }
 @media(prefers-reduced-motion:reduce) { #theme-veil { display:none; } }
 
@@ -1475,3 +1475,16 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 .ss-row[data-complete="true"] .ss-track span {background:var(--live);}
 .ss-row[data-complete="true"] .ss-count {color:var(--live);}
 @media(max-width:360px){#filters button{padding:6px 8px;font-size:12px}.ss-metric small{font-size:10px}}
+
+/* Zenith: light academic palette */
+:root[data-theme="zenith"] {
+ color-scheme: light; --bg:#f1f5f9; --card:#fff; --ink:#0f172a; --mute:#475569; --line:#cbd5e1;
+ --lec:#4338ca; --lecbg:#e0e7ff; --sem:#0f766e; --sembg:#ccfbf1; --oth:#92400e; --othbg:#fef3c7;
+ --acc:#4f46e5; --accink:#fff; --live:#166534; --livebg:#dcfce7; --next:#1d4ed8; --nextbg:#dbeafe;
+ --grid:transparent; --glow:transparent; --floral:none; --r-card:18px; --r-ctl:12px; --disp:system-ui,sans-serif;
+}
+:root[data-theme="zenith"] .card {box-shadow:0 3px 12px #0f172a0c;}
+:root[data-theme="zenith"] .tag-cancel {color:#b91c1c;}
+:root[data-theme="zenith"] .r.loc-spire {color:#6b21a8; background:#f3e8ff;}
+.accent-studio {display:grid;gap:8px;margin:12px 0;}
+.accent-studio select {min-height:44px;max-width:100%;}

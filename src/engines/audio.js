@@ -40,7 +40,7 @@ export function createAudioEngine(storage) {
 
             aurora: { type: "sine", detune: 6, cutoff: 2800, q: 0.7, reverb: 0.55, mul: 0.9, vol: 0.8, attack: 0.02, ring: 1.6 },
 
-            amoled: { type: "sine", detune: 0, cutoff: 2900, q: 0.8, reverb: 0.02, mul: 0.95, vol: 0.55, attack: 0.012, ring: 1.2 },
+            zenith: { type: "sine", detune: 0, cutoff: 2900, q: 0.8, reverb: 0.02, mul: 0.95, vol: 0.55, attack: 0.012, ring: 1.2 },
 
 
         };

@@ -1,3 +1,4 @@
+import { THEMES, normalizeTheme, paintTheme, initAccentStudio } from "./engines/theme.js";
 import { createAudioEngine } from "./engines/audio.js";
 import { storage } from "./core/storage.js";
 import { S, T, K, DN, DS, E } from "./data/schedule.js";
@@ -89,26 +90,7 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
         const today = getTodayIndex();
         let day = today === 0 ? 1 : today;
 
-        const THEMES = ["cyberpunk", "aurora", "amoled"];
-        const THEME_LABELS = {
-            cyberpunk: "Киберпанк",
-
-            aurora: "Сияние",
-
-            amoled: "AMOLED",
-
-
-        };
-        const THEME_COLORS = {
-            cyberpunk: "#090714",
-
-            aurora: "#06111a",
-
-            amoled: "#000000",
-
-
-        };
-        let themeMode = "cyberpunk";
+        let themeMode = "aurora";
         let lessonNotes = {};
         let attendedLessons = {};
 
@@ -152,28 +134,7 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
             } catch (_) {}
         }
 
-        function applyTheme(mode) {
-            const previous = document.documentElement.getAttribute("data-theme");
-            const validMode = THEMES.includes(mode) ? mode : "cyberpunk";
-            themeMode = validMode;
-            const selector = document.getElementById("premium-theme");
-            if (selector) selector.value = validMode;
-            document.documentElement.setAttribute("data-theme", validMode);
-            const btn = document.getElementById("theme-btn");
-            if (btn) {
-                btn.textContent = THEME_LABELS[validMode];
-            }
-            const metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) {
-                metaTheme.setAttribute("content", THEME_COLORS[validMode]);
-            }
-            if (previous && previous !== validMode && document.body && document.body.animate && !document.hidden && !document.documentElement.hasAttribute("data-lite") && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-                const old = document.getElementById("theme-veil"); if (old) old.remove();
-                const veil = document.createElement("div"); veil.id = "theme-veil"; veil.setAttribute("aria-hidden", "true"); document.body.appendChild(veil);
-                const a = veil.animate([{opacity:.20, transform:"scale(.25)"},{opacity:0,transform:"scale(1.6)"}], {duration:460,easing:"ease-out"});
-                a.onfinish = a.oncancel = () => veil.remove();
-            }
-        }
+        function applyTheme(mode) { themeMode = paintTheme(mode); }
 
         try {
             const savedGroup = storage.getItem("pi-group");
@@ -181,8 +142,9 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
                 g = +savedGroup;
             }
             const savedTheme = storage.getItem("pi-theme");
-            if (savedTheme && THEMES.includes(savedTheme)) {
-                themeMode = savedTheme;
+            if (savedTheme) {
+                themeMode = normalizeTheme(savedTheme);
+                if (savedTheme !== themeMode) storage.setItem("pi-theme", themeMode);
             }
         } catch (_) {}
 
@@ -598,7 +560,7 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
         /* ===== Визуальные эффекты v2 ===== */
         const motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
         function motionOff() { return document.hidden || document.documentElement.hasAttribute("data-lite") || !!(motionQuery && motionQuery.matches); }
-        function particleOff() { return motionOff() || curTheme() === "amoled"; }
+        function particleOff() { return motionOff() || curTheme() === "zenith"; }
         const fxLayer = document.createElement("div");
         fxLayer.className = "fx-layer";
         fxLayer.setAttribute("aria-hidden", "true");
@@ -1070,6 +1032,7 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
   const apply=()=>document.documentElement.toggleAttribute('data-'+attr,el.checked); apply();
   el.addEventListener('change',()=>{apply();write('pi-'+attr,el.checked?'1':'0')});
  }
+ initAccentStudio();
  $('premium-theme').value=themeMode;
  $('premium-theme').addEventListener('change',e=>{applyTheme(e.target.value);write('pi-theme',themeMode);sfx('theme')});
  $('theme-btn').addEventListener('click',()=>{$('premium-theme').value=themeMode});
@@ -1104,7 +1067,7 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
  document.querySelectorAll('#seg button').forEach(b=>b.addEventListener('click',()=>{smart()}));
  $('premium-export').addEventListener('click',()=>{const data={version:2,createdAt:new Date().toISOString(),settings:{group:String(g),theme:themeMode,sound:audio.soundMode,volume:audio.audioVolume,haptics:audio.hapticsEnabled,lite:$('premium-lite').checked,compact:$('premium-compact').checked},notes:lessonNotes,attendance:attendedLessons};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='pi-schedule-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)});
  $('premium-import').addEventListener('click',()=>$('premium-file').click());
- $('premium-file').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>2000000)throw Error();const v=JSON.parse(await f.text());const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);if(!record(v)||![1,2].includes(v.version)||!record(v.notes)||!record(v.attendance)||(v.version===2&&!record(v.settings)))throw Error();const notes={},att={};const valid=k=>/^\d{4}-\d{1,2}-\d{1,2}\|[12]-[1-6]-\d{1,2}-[A-Z]+$/.test(k);for(const [k,n] of Object.entries(v.notes)){if(valid(k)&&n&&typeof n==='object')notes[k]={hw:typeof n.hw==='string'?n.hw.slice(0,10000):'',status:n.status==='cancelled'?'cancelled':'normal'}}for(const [k,a] of Object.entries(v.attendance)){if(valid(k)&&a===true)att[k]=true}if(!confirm('Объединить данные из резервной копии с текущими?'))return;lessonNotes={...lessonNotes,...notes};attendedLessons={...attendedLessons,...att};saveNotes();saveAttended();if(v.version===2){const p=v.settings;if(['1','2'].includes(p.group)){g=Number(p.group);write('pi-group',p.group);}if(THEMES.includes(p.theme)){applyTheme(p.theme);write('pi-theme',p.theme);}if(SND_MODES.includes(p.sound)){audio.soundMode=p.sound;write(SND_KEY,audio.soundMode);paintSound();}if(typeof p.volume==='number'&&Number.isFinite(p.volume)&&p.volume>=0&&p.volume<=100){audio.audioVolume=p.volume;volumeInput.value=audio.audioVolume;volumeLabel.textContent=audio.audioVolume+'%';write('pi-audio-volume',String(audio.audioVolume));}if(typeof p.haptics==='boolean'){audio.hapticsEnabled=p.haptics;hapticInput.checked=p.haptics;write('pi-haptics',p.haptics?'1':'0');}for(const k of ['lite','compact'])if(typeof p[k]==='boolean'){$('premium-'+k).checked=p[k];document.documentElement.toggleAttribute('data-'+k,p[k]);write('pi-'+k,p[k]?'1':'0');}$('premium-theme').value=themeMode;stopAudio();updateAudioGain();}render();smart();document.dispatchEvent(new Event('student-settings-restored'));toast(storage.persistent?'Данные импортированы':'Данные импортированы только в текущий сеанс')}catch(_){toast('Не удалось прочитать резервную копию')}finally{e.target.value=''}});
+ $('premium-file').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>2000000)throw Error();const v=JSON.parse(await f.text());const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);if(!record(v)||![1,2].includes(v.version)||!record(v.notes)||!record(v.attendance)||(v.version===2&&!record(v.settings)))throw Error();const notes={},att={};const valid=k=>/^\d{4}-\d{1,2}-\d{1,2}\|[12]-[1-6]-\d{1,2}-[A-Z]+$/.test(k);for(const [k,n] of Object.entries(v.notes)){if(valid(k)&&n&&typeof n==='object')notes[k]={hw:typeof n.hw==='string'?n.hw.slice(0,10000):'',status:n.status==='cancelled'?'cancelled':'normal'}}for(const [k,a] of Object.entries(v.attendance)){if(valid(k)&&a===true)att[k]=true}if(!confirm('Объединить данные из резервной копии с текущими?'))return;lessonNotes={...lessonNotes,...notes};attendedLessons={...attendedLessons,...att};saveNotes();saveAttended();if(v.version===2){const p=v.settings;if(['1','2'].includes(p.group)){g=Number(p.group);write('pi-group',p.group);}if(THEMES.includes(p.theme)||p.theme==='amoled'){applyTheme(p.theme);write('pi-theme',themeMode);}if(SND_MODES.includes(p.sound)){audio.soundMode=p.sound;write(SND_KEY,audio.soundMode);paintSound();}if(typeof p.volume==='number'&&Number.isFinite(p.volume)&&p.volume>=0&&p.volume<=100){audio.audioVolume=p.volume;volumeInput.value=audio.audioVolume;volumeLabel.textContent=audio.audioVolume+'%';write('pi-audio-volume',String(audio.audioVolume));}if(typeof p.haptics==='boolean'){audio.hapticsEnabled=p.haptics;hapticInput.checked=p.haptics;write('pi-haptics',p.haptics?'1':'0');}for(const k of ['lite','compact'])if(typeof p[k]==='boolean'){$('premium-'+k).checked=p[k];document.documentElement.toggleAttribute('data-'+k,p[k]);write('pi-'+k,p[k]?'1':'0');}$('premium-theme').value=themeMode;stopAudio();updateAudioGain();}render();smart();document.dispatchEvent(new Event('student-settings-restored'));toast(storage.persistent?'Данные импортированы':'Данные импортированы только в текущий сеанс')}catch(_){toast('Не удалось прочитать резервную копию')}finally{e.target.value=''}});
  let cardStateSignature = "", timerId = 0;
  function tick(){
   clearTimeout(timerId); if(document.hidden)return;
