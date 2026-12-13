@@ -36,3 +36,11 @@
 @media(hover:none) { .card:hover { transform:none; } }
 html[data-compact] .card { padding:9px; gap:8px; }
 html[data-lite] .card { box-shadow:none!important; }
+
+/* Accent Studio 2.0 */
+.accent-studio .accent-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.accent-studio .accent-choice { min-height:68px; }
+.accent-studio .accent-choice:focus-visible,.accent-reset:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+.accent-studio .accent-swatch { width:26px;height:26px; }
+.accent-preview { margin-top:12px;padding:12px;border-radius:10px;background:var(--acc);color:var(--accink);text-align:center;font-weight:700; }
+.accent-reset { width:100%;min-height:44px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit; }
