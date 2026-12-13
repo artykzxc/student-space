@@ -49,3 +49,9 @@ html[data-lite] .card { box-shadow:none!important; }
 .sound-preview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .sound-preview-grid button { min-height:44px; font:inherit; }
 #sound-studio-status:empty { display:none; }
+
+/* Final mobile refinements: preserve the existing layout. */
+.wrap { padding-left:max(14px, env(safe-area-inset-left, 0px)); padding-right:max(14px, env(safe-area-inset-right, 0px)); }
+@media(max-width:360px) { .wrap { padding-left:max(10px, env(safe-area-inset-left, 0px)); padding-right:max(10px, env(safe-area-inset-right, 0px)); } }
+#filters button, .days button, .seg button, #pwa-install { touch-action:manipulation; }
+.card .n, #smart-name { overflow-wrap:anywhere; }
