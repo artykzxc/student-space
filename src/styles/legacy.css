@@ -1488,3 +1488,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 :root[data-theme="zenith"] .r.loc-spire {color:#6b21a8; background:#f3e8ff;}
 .accent-studio {display:grid;gap:8px;margin:12px 0;}
 .accent-studio select {min-height:44px;max-width:100%;}
+
+/* Motion Engine: GSAP owns interactive card entrances. */
+#list .card.motion-managed { animation: none; }
+.ambient[hidden] { display: none !important; }
