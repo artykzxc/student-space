@@ -10,13 +10,27 @@ function applyAccent(theme) {
  for(const prop of ["--acc","--accink"]) root.style.removeProperty(prop);
  if(valid){root.style.setProperty("--acc",accents[key][light?1:0]);root.style.setProperty("--accink",light?"#ffffff":"#0f172a");}
  const select=document.getElementById("accent-select");if(select)select.value=valid?key:"default";
+ for(const button of document.querySelectorAll(".accent-choice")){
+  const k=button.dataset.accent;
+  button.setAttribute("aria-pressed",String(k===(valid?key:"default")));
+  button.style.setProperty("--swatch",k==="default"?({cyberpunk:"#ff2a85",aurora:"#2dd4bf",zenith:"#4f46e5"}[theme]):accents[k][light?1:0]);
+ }
 }
 export function initAccentStudio(){
  const themeSelect=document.getElementById("premium-theme");
- const label=document.createElement("label");label.className="accent-studio";label.textContent="Акцентный цвет";
- const select=document.createElement("select");select.id="accent-select";
- for(const key of ["default",...Object.keys(accents)]){const option=document.createElement("option");option.value=key;option.textContent=key==="default"?"По умолчанию":key;select.append(option);}
- label.append(select);themeSelect.closest("label").after(label);
+ if(!themeSelect || document.getElementById("accent-select"))return;
+ const panel=document.createElement("div");panel.className="accent-studio";
+ const heading=document.createElement("strong");heading.textContent="Акцентный цвет";panel.append(heading);
+ const select=document.createElement("select");select.id="accent-select";select.hidden=true;
+ const grid=document.createElement("div");grid.className="accent-grid";grid.setAttribute("role","group");grid.setAttribute("aria-label","Акцентный цвет");
+ const labels={default:"Стандарт",indigo:"Индиго",violet:"Фиолетовый",cyan:"Циан",emerald:"Изумруд",rose:"Розовый",amber:"Янтарь",blue:"Синий",teal:"Бирюза"};
+ for(const key of Object.keys(labels)){
+  const option=document.createElement("option");option.value=key;option.textContent=labels[key];select.append(option);
+  const button=document.createElement("button");button.type="button";button.className="accent-choice";button.dataset.accent=key;
+  const swatch=document.createElement("span");swatch.className="accent-swatch";swatch.setAttribute("aria-hidden","true");button.append(swatch,document.createTextNode(labels[key]));grid.append(button);
+  button.addEventListener("click",()=>{select.value=key;select.dispatchEvent(new Event("change"));});
+ }
+ panel.append(select,grid);themeSelect.closest("label").after(panel);
  select.addEventListener("change",()=>{const theme=normalizeTheme(document.documentElement.dataset.theme);storage.setItem("pi-accent-"+theme,select.value);applyAccent(theme);});
  applyAccent(normalizeTheme(document.documentElement.dataset.theme));
 }
