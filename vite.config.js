@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
+import { pwaBuild } from './scripts/pwa-build.js';
 
 export default defineConfig({
     base: '/student-space/',
+    plugins: [pwaBuild()],
 
     server: {
         host: '0.0.0.0',
