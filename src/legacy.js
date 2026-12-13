@@ -560,6 +560,27 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
             if (audio.hapticsEnabled) buzz(10); else { try { navigator.vibrate?.(0); } catch (_) {} }
         });
         if (typeof navigator.vibrate !== "function") { hapticInput.disabled = true; document.getElementById("premium-haptic-note").textContent = "Вибрация недоступна в этом браузере"; }
+        // Sound Studio: explicit previews respect mute and current volume.
+        const studio = document.getElementById("sound-studio");
+        studio.addEventListener("click", event => {
+            const button = event.target.closest("button[data-sound-preview]");
+            if (!button) return;
+            const status = document.getElementById("sound-studio-status");
+            if (quietAudio()) { status.textContent = "Включите звук и установите громкость выше нуля."; return; }
+            stopAudio();
+            sfx(button.dataset.soundPreview);
+            status.textContent = "Профиль: " + document.documentElement.dataset.theme;
+        });
+        document.addEventListener("change", event => {
+            if (event.target.id === "accent-select") sfx("accent");
+        });
+        // Accent Studio dispatches a non-bubbling change; use its actual buttons.
+        document.addEventListener("click", event => {
+            if (event.target.closest(".accent-choice, .accent-reset")) sfx("accent");
+        });
+        document.addEventListener("toggle", event => {
+            if (event.target.matches("details.utility-details") && event.target !== studio) sfx(event.target.open ? "open" : "close");
+        }, true);
         /* Рябь от касания */
         document.addEventListener("pointerdown", (event) => {
             if (motionOff()) return;

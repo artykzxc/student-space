@@ -44,3 +44,8 @@ html[data-lite] .card { box-shadow:none!important; }
 .accent-studio .accent-swatch { width:26px;height:26px; }
 .accent-preview { margin-top:12px;padding:12px;border-radius:10px;background:var(--acc);color:var(--accink);text-align:center;font-weight:700; }
 .accent-reset { width:100%;min-height:44px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit; }
+
+.sound-studio { padding:12px; border:1px solid var(--border, currentColor); border-radius:12px; margin-block:12px; }
+.sound-preview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.sound-preview-grid button { min-height:44px; font:inherit; }
+#sound-studio-status:empty { display:none; }

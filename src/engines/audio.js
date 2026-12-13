@@ -4,6 +4,7 @@ export function createAudioEngine(storage) {
         const SND_MODES = ["on", "soft", "off"];
         let soundMode = "on";
         let audioVolume = 65, hapticsEnabled = true;
+        let lastEvent = -Infinity;
         try {
             const stored = storage.getItem("pi-audio-volume");
             if (stored !== null && Number.isFinite(Number(stored))) audioVolume = Math.max(0, Math.min(100, Number(stored)));
@@ -36,11 +37,11 @@ export function createAudioEngine(storage) {
         let noiseBuf = null;
 
         const VOICES = {
-            cyberpunk: { type: "sawtooth", detune: 9, cutoff: 3400, q: 4, reverb: 0.12, mul: 1, vol: 0.32, attack: 0.004, ring: 1 },
+            cyberpunk: { type: "triangle", detune: 12, cutoff: 3100, q: 2, reverb: 0.08, mul: 1, vol: 0.28, attack: 0.004, ring: 0.8 },
 
-            aurora: { type: "sine", detune: 6, cutoff: 2800, q: 0.7, reverb: 0.55, mul: 0.9, vol: 0.8, attack: 0.02, ring: 1.6 },
+            aurora: { type: "sine", detune: 5, cutoff: 2800, q: 0.7, reverb: 0.38, mul: 0.9, vol: 0.45, attack: 0.025, ring: 1.5 },
 
-            zenith: { type: "sine", detune: 0, cutoff: 2900, q: 0.8, reverb: 0.02, mul: 0.95, vol: 0.55, attack: 0.012, ring: 1.2 },
+            zenith: { type: "sine", bell: true, detune: 0, cutoff: 2900, q: 0.8, reverb: 0.025, mul: 0.95, vol: 0.35, attack: 0.008, ring: 0.9 },
 
 
         };
@@ -93,7 +94,7 @@ export function createAudioEngine(storage) {
         }
 
         function tone(freq, at, dur, vol, slideTo) {
-            if (quietAudio() || audioNodes.size >= 24) return;
+            if (quietAudio() || audioNodes.size >= 12) return;
             const ctx = getCtx();
             if (!ctx) return;
             const v = voice();
@@ -144,7 +145,7 @@ export function createAudioEngine(storage) {
         }
 
         function noise(at, dur, vol, fromHz, toHz) {
-            if (quietAudio() || audioNodes.size >= 24) return;
+            if (quietAudio() || audioNodes.size >= 12) return;
             const ctx = getCtx();
             if (!ctx) return;
             if (!noiseBuf) {
@@ -162,7 +163,7 @@ export function createAudioEngine(storage) {
             bp.frequency.exponentialRampToValueAtTime(toHz, t0 + dur);
             const g = ctx.createGain();
             g.gain.setValueAtTime(0.0001, t0);
-            g.gain.exponentialRampToValueAtTime(vol * level(), t0 + dur * 0.3);
+            g.gain.exponentialRampToValueAtTime(vol * level() * (voice().bell ? 0.18 : voice().type === "sine" ? 0.35 : 0.65), t0 + dur * 0.3);
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
             src.connect(bp);
             bp.connect(g);
@@ -179,6 +180,10 @@ export function createAudioEngine(storage) {
         const PENTA = [523, 587, 659, 784, 880, 1047];
 
         const SFX = {
+            accent: () => { tone(740, 0, 0.07, 0.35); tone(988, 0.045, 0.10, 0.25); },
+            close: () => tone(620, 0, 0.09, 0.28, 420),
+            touch: () => tone(520, 0, 0.045, 0.22),
+            notification: () => { tone(660, 0, 0.14, 0.35); tone(880, 0.15, 0.18, 0.3); },
             day: (d) => {
                 const f = PENTA[(((d || 1) - 1) % 6 + 6) % 6];
                 tone(f, 0, 0.1, 0.55);
@@ -237,6 +242,8 @@ export function createAudioEngine(storage) {
                 if (quietAudio() || typeof SFX[name] !== "function") return;
                 const now = performance.now();
                 if (now - (lastSfx.get(name) ?? -Infinity) < (name === "key" ? 85 : 100)) return;
+                if (now - lastEvent < 65) return;
+                lastEvent = now;
                 lastSfx.set(name, now);
                 SFX[name](arg);
             } catch (_) {}
