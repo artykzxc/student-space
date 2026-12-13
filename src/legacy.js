@@ -4,12 +4,21 @@ import { slideCards, titleFx, popPressed } from './engines/motion.js';
 import { THEMES, normalizeTheme, paintTheme, initAccentStudio, exportAccents, restoreAccents } from "./engines/theme.js";
 import { createAudioEngine } from "./engines/audio.js";
 import { storage } from "./core/storage.js";
-import { S, T, K, DN, DS, E } from "./data/schedule.js";
+import { activeSemester, semesterKey } from "./data/semester.js";
+import { S, T, K, DN, DS, E, academic } from "./data/schedule.js";
 
 // Storage adapter: keep the current session usable even when file:// storage is blocked.
 
 
 
+        const semesterInfo = document.getElementById('semester-info');
+        function paintSemesterInfo(){
+            semesterInfo.textContent = `${activeSemester.number} семестр · ${activeSemester.year} · данные от ${activeSemester.updated}${navigator.onLine ? '' : ' · Без сети: сохранённая версия'}`;
+        }
+        paintSemesterInfo();
+        window.addEventListener('online',paintSemesterInfo);
+        window.addEventListener('offline',paintSemesterInfo);
+        document.querySelector('.top .sub').textContent = `${activeSemester.half} полугодие ${activeSemester.year} · 2 смена`;
         let g = 1;
 
         let subjectStatsSignature = '';
@@ -103,7 +112,7 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
 
         function loadNotes() {
             try {
-                const raw = storage.getItem("pi-lesson-notes");
+                const raw = storage.getItem(semesterKey("pi-lesson-notes"));
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && typeof parsed === "object") {
@@ -115,13 +124,13 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
 
         function saveNotes() {
             try {
-                storage.setItem("pi-lesson-notes", JSON.stringify(lessonNotes));
+                storage.setItem(semesterKey("pi-lesson-notes"), JSON.stringify(lessonNotes));
             } catch (_) {}
         }
 
         function loadAttended() {
             try {
-                const raw = storage.getItem("pi-attended-lessons");
+                const raw = storage.getItem(semesterKey("pi-attended-lessons"));
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && typeof parsed === "object") {
@@ -133,7 +142,7 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
 
         function saveAttended() {
             try {
-                storage.setItem("pi-attended-lessons", JSON.stringify(attendedLessons));
+                storage.setItem(semesterKey("pi-attended-lessons"), JSON.stringify(attendedLessons));
             } catch (_) {}
         }
 
@@ -448,7 +457,7 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
                 <div class="foot-hint touch-only">Свайп ← / → меняет день · тап по дате возвращает на сегодня</div>
                 <footer class="app-footer">
                     <span id="footer-done">Пройдено за день: ${attendedCount} из ${list.length}</span>
-                    <span>Обновлено: 01.12.2026</span>
+                    <span>Обновлено: ${activeSemester.updated}</span>
                 </footer>
             `;
             container.innerHTML = html;
@@ -877,9 +886,9 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
   const progress=live?100*(now-found.start)/(found.end-found.start):today.length?100*done/today.length:0;const width=Math.max(0,Math.min(100,progress)).toFixed(2)+'%';if(smartEls.progress.style.width!==width)smartEls.progress.style.width=width;
  }
  document.querySelectorAll('#seg button').forEach(b=>b.addEventListener('click',()=>{smart()}));
- $('premium-export').addEventListener('click',()=>{const data={version:2,createdAt:new Date().toISOString(),settings:{accents:exportAccents(),group:String(g),theme:themeMode,sound:audio.soundMode,volume:audio.audioVolume,haptics:audio.hapticsEnabled,lite:$('premium-lite').checked,compact:$('premium-compact').checked},notes:lessonNotes,attendance:attendedLessons};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='pi-schedule-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)});
+ $('premium-export').addEventListener('click',()=>{const data={version:2,semester:activeSemester.id,createdAt:new Date().toISOString(),settings:{accents:exportAccents(),group:String(g),theme:themeMode,sound:audio.soundMode,volume:audio.audioVolume,haptics:audio.hapticsEnabled,lite:$('premium-lite').checked,compact:$('premium-compact').checked},notes:lessonNotes,attendance:attendedLessons};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='pi-schedule-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)});
  $('premium-import').addEventListener('click',()=>$('premium-file').click());
- $('premium-file').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>2000000)throw Error();const v=JSON.parse(await f.text());const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);if(!record(v)||![1,2].includes(v.version)||!record(v.notes)||!record(v.attendance)||(v.version===2&&!record(v.settings)))throw Error();const notes={},att={};const valid=k=>/^\d{4}-\d{1,2}-\d{1,2}\|[12]-[1-6]-\d{1,2}-[A-Z]+$/.test(k);for(const [k,n] of Object.entries(v.notes)){if(valid(k)&&n&&typeof n==='object')notes[k]={hw:typeof n.hw==='string'?n.hw.slice(0,10000):'',status:n.status==='cancelled'?'cancelled':'normal'}}for(const [k,a] of Object.entries(v.attendance)){if(valid(k)&&a===true)att[k]=true}if(!confirm('Объединить данные из резервной копии с текущими?'))return;lessonNotes={...lessonNotes,...notes};attendedLessons={...attendedLessons,...att};saveNotes();saveAttended();if(v.version===2){const p=v.settings;restoreAccents(p.accents);if(['1','2'].includes(p.group)){g=Number(p.group);write('pi-group',p.group);}if(THEMES.includes(p.theme)||p.theme==='amoled'){applyTheme(p.theme);write('pi-theme',themeMode);}if(SND_MODES.includes(p.sound)){audio.soundMode=p.sound;write(SND_KEY,audio.soundMode);paintSound();}if(typeof p.volume==='number'&&Number.isFinite(p.volume)&&p.volume>=0&&p.volume<=100){audio.audioVolume=p.volume;volumeInput.value=audio.audioVolume;volumeLabel.textContent=audio.audioVolume+'%';write('pi-audio-volume',String(audio.audioVolume));}if(typeof p.haptics==='boolean'){audio.hapticsEnabled=p.haptics;hapticInput.checked=p.haptics;write('pi-haptics',p.haptics?'1':'0');}for(const k of ['lite','compact'])if(typeof p[k]==='boolean'){$('premium-'+k).checked=p[k];document.documentElement.toggleAttribute('data-'+k,p[k]);write('pi-'+k,p[k]?'1':'0');}$('premium-theme').value=themeMode;stopAudio();updateAudioGain();}render();smart();document.dispatchEvent(new Event('student-settings-restored'));toast(storage.persistent?'Данные импортированы':'Данные импортированы только в текущий сеанс')}catch(_){toast('Не удалось прочитать резервную копию')}finally{e.target.value=''}});
+ $('premium-file').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>2000000)throw Error();const v=JSON.parse(await f.text());const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);if(!record(v)||![1,2].includes(v.version)||!record(v.notes)||!record(v.attendance)||(v.version===2&&!record(v.settings)))throw Error();const notes={},att={};const valid=k=>/^\d{4}-\d{1,2}-\d{1,2}\|[12]-[1-6]-\d{1,2}-[A-Z]+$/.test(k);for(const [k,n] of Object.entries(v.notes)){if(valid(k)&&n&&typeof n==='object')notes[k]={hw:typeof n.hw==='string'?n.hw.slice(0,10000):'',status:n.status==='cancelled'?'cancelled':'normal'}}for(const [k,a] of Object.entries(v.attendance)){if(valid(k)&&a===true)att[k]=true}if((v.semester??'2026-2027-03')!==activeSemester.id){toast('Резервная копия другого семестра');return;}if(!confirm('Объединить данные из резервной копии с текущими?'))return;lessonNotes={...lessonNotes,...notes};attendedLessons={...attendedLessons,...att};saveNotes();saveAttended();if(v.version===2){const p=v.settings;restoreAccents(p.accents);if(['1','2'].includes(p.group)){g=Number(p.group);write('pi-group',p.group);}if(THEMES.includes(p.theme)||p.theme==='amoled'){applyTheme(p.theme);write('pi-theme',themeMode);}if(SND_MODES.includes(p.sound)){audio.soundMode=p.sound;write(SND_KEY,audio.soundMode);paintSound();}if(typeof p.volume==='number'&&Number.isFinite(p.volume)&&p.volume>=0&&p.volume<=100){audio.audioVolume=p.volume;volumeInput.value=audio.audioVolume;volumeLabel.textContent=audio.audioVolume+'%';write('pi-audio-volume',String(audio.audioVolume));}if(typeof p.haptics==='boolean'){audio.hapticsEnabled=p.haptics;hapticInput.checked=p.haptics;write('pi-haptics',p.haptics?'1':'0');}for(const k of ['lite','compact'])if(typeof p[k]==='boolean'){$('premium-'+k).checked=p[k];document.documentElement.toggleAttribute('data-'+k,p[k]);write('pi-'+k,p[k]?'1':'0');}$('premium-theme').value=themeMode;stopAudio();updateAudioGain();}render();smart();document.dispatchEvent(new Event('student-settings-restored'));toast(storage.persistent?'Данные импортированы':'Данные импортированы только в текущий сеанс')}catch(_){toast('Не удалось прочитать резервную копию')}finally{e.target.value=''}});
  let cardStateSignature = "", timerId = 0;
  function tick(){
   clearTimeout(timerId); if(document.hidden)return;
@@ -900,7 +909,6 @@ import { S, T, K, DN, DS, E } from "./data/schedule.js";
 (() => {
  const el=id=>document.getElementById(id), root=el('student-tools');
  const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
- const academic = {"A": ["Изучает способы решения вычислительных задач и организации данных в памяти.", "Научиться выбирать эффективные алгоритмы и структуры данных.", "Массивы, списки, стеки, очереди, деревья, графы, сортировка, поиск, сложность Big O.", "Поиск кратчайшего маршрута, обработка больших списков и оптимизация программ."], "G": ["Наука о природе, населении, хозяйстве и пространственных связях на Земле.", "Понимать особенности территорий и взаимодействие общества с окружающей средой.", "Карты, климат, ресурсы, население, регионы, геоинформационные системы.", "Разработка картографических сервисов, анализ пространственных данных и логистика."], "ST": ["Изучает математические модели систем, поведение которых зависит от случайных факторов.", "Оценивать неопределённость и принимать решения при неполной информации.", "Вероятность, случайные величины, случайные процессы, моделирование, оценка риска.", "Прогнозирование нагрузки серверов, моделирование очередей и надёжности систем."], "IB": ["Область знаний о защите информации и информационных систем от угроз.", "Обеспечивать конфиденциальность, целостность и доступность данных.", "Аутентификация, авторизация, криптография, управление рисками, безопасная разработка.", "Защита учётных записей, проектирование безопасных приложений и резервное копирование."], "SO": ["Наука об обществе, социальных группах, институтах и взаимодействии людей.", "Понимать социальные процессы и исследовать потребности людей.", "Социализация, культура, социальные нормы, группы, опросы и анализ данных.", "UX-исследования, командная работа и анализ влияния цифровых технологий на общество."], "TI": ["Математическая дисциплина об измерении, представлении, передаче и кодировании информации.", "Понимать пределы сжатия данных и надёжной передачи сообщений.", "Бит, энтропия, кодирование, сжатие, пропускная способность, шум.", "Алгоритмы Хаффмана, форматы сжатия и обнаружение ошибок передачи."], "AV": ["Изучает устройство вычислительных систем и взаимодействие аппаратных компонентов с программами.", "Понимать, как компьютер выполняет инструкции и обрабатывает данные.", "Процессор, память, регистры, кэш, набор команд, ввод-вывод, параллелизм.", "Оптимизация программ, выбор аппаратных ресурсов и понимание производительности."], "AY": ["Изучает языки программирования и методы создания программ на основе алгоритмов.", "Научиться превращать задачу в корректный, понятный и проверяемый код.", "Типы данных, условия, циклы, функции, модули, отладка, тестирование.", "Разработка приложений, автоматизация задач и обработка данных."], "DG": ["Область применения цифровых инструментов и искусственного интеллекта в профессиональных задачах.", "Освоить осмысленное применение цифровых технологий и критическую оценку результатов ИИ.", "Данные, автоматизация, машинное обучение, генеративный ИИ, проверка результатов, этика.", "Анализ данных, помощь в разработке ПО и автоматизация рабочих процессов."], "IY": ["Изучение иностранного языка как средства устной и письменной коммуникации.", "Развивать понимание текстов, речи и навыки общения.", "Лексика, грамматика, чтение, аудирование, письмо, профессиональная терминология.", "Чтение технической документации, общение с международными командами и обучение."]};
  const academicLabels = ["Что изучает", "Цель дисциплины", "Основные понятия", "Применение в IT и на практике"];
  const uniq=a=>[...new Set(a)];
  const groupBy=(rows,key)=>{const m=new Map();for(const r of rows){const k=r[key];if(!m.has(k))m.set(k,[]);m.get(k).push(r);}return [...m.entries()];};
